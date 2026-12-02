@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThaiTrade 24/7 Live — ระบบดูกราฟและจำลองการลงทุนเรียลไทม์ 24 ชม.</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'IBM Plex Sans Thai', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            fin: {
+              bg: '#0b1120',
+              card: '#111827',
+              card2: '#162032',
+              border: '#1f2937',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom thin scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    /* Tick Flash Animations */
+    @keyframes flashUp {
+      0% { background-color: rgba(16, 185, 129, 0.28); color: #34d399; }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDown {
+      0% { background-color: rgba(239, 68, 68, 0.28); color: #f87171; }
+      100% { background-color: transparent; }
+    }
+    .tick-up { animation: flashUp 0.65s ease-out; }
+    .tick-down { animation: flashDown 0.65s ease-out; }
+
+    /* TradingView Widget Container */
+    .tv-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .tv-shell .tradingview-widget-container,
+    .tv-shell .tradingview-widget-container__widget {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .btn-press {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-press:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-fin-bg text-slate-100 flex flex-col">
+
+  <!-- =========================================================
+       TOP HEADER: BRAND, LIVE THAI DATE/TIME, 24/7 STATUS & QR TOP-UP
+       ========================================================= -->
+  <header class="sticky top-0 z-30 bg-[#0b1120]/95 backdrop-blur-md border-b border-fin-border shadow-lg">
+    <div class="max-w-[1680px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Brand & Sandbox Badge -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-lg font-bold text-white shrink-0">
+          📈
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+              ThaiTrade <span class="text-emerald-400">24/7 Live</span>
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE 24/7
+            </span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              DEMO SANDBOX (โหมดจำลองการลงทุน)
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-tight mt-0.5">ระบบดูกราฟและจำลองการลงทุนเรียลไทม์ 24 ชม. • อัตราแลกเปลี่ยน 1 USD = 34.50 บาท</p>
+        </div>
+      </div>
+
+      <!-- Live Thai Calendar Date, Digital Clock & Uptime -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 bg-fin-card border border-fin-border px-3 py-1.5 rounded-xl text-xs">
+          <span class="text-slate-400">🗓️</span>
+          <span id="liveThaiDate" class="text-slate-200 font-medium">กำลังโหลดวันที่...</span>
+          <span class="text-slate-600">|</span>
+          <span id="liveThaiTime" class="font-mono font-bold text-emerald-400 tabular-nums">--:--:-- น.</span>
+          <span class="text-[10px] font-mono text-slate-500">ICT UTC+7</span>
+        </div>
+        <div class="hidden xl:flex items-center gap-1.5 bg-fin-card border border-fin-border px-2.5 py-1.5 rounded-xl text-[11px] font-mono text-slate-400 tabular-nums" title="เวลาที่ระบบรันต่อเนื่อง">
+          <span class="text-emerald-400">⏱️</span>
+          <span>Uptime:</span>
+          <span id="liveUptime" class="text-slate-200 font-semibold">00:00:00</span>
+        </div>
+      </div>
+
+      <!-- Cash Balance & QR Top-Up CTA -->
+      <div class="flex items-center gap-2">
+        <div class="hidden md:flex flex-col items-end bg-fin-card border border-fin-border px-3 py-1 rounded-xl">
+          <span class="text-[10px] text-slate-400 leading-tight">เงินสดคงเหลือ</span>
+          <span id="headerCashBalance" class="font-mono font-bold text-sm text-amber-300 tabular-nums">฿100,000.00</span>
+        </div>
+        <button id="btnOpenTopUp" class="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 border border-emerald-400/30">
+          <span>＋</span> เติมเงิน (QR Code)
+        </button>
+        <button id="btnResetPortfolio" class="btn-press p-2 rounded-xl text-xs bg-fin-card hover:bg-slate-800 border border-fin-border text-slate-400 hover:text-rose-400" title="รีเซ็ตพอร์ตกลับเป็น ฿100,000">
+          ↺
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN 3-COLUMN TERMINAL WORKSPACE
+       ========================================================= -->
+  <main class="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT COLUMN: WATCHLIST (Search + Category Filter + Live Ticking List) -->
+    <aside class="lg:col-span-3 bg-fin-card border border-fin-border rounded-2xl overflow-hidden flex flex-col shadow-xl">
+      <div class="p-3 border-b border-fin-border space-y-2.5 bg-fin-card2/60">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <span>📊</span> ตลาดสินทรัพย์ 24/7
+          </h2>
+          <span id="apiFeedStatus" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            ● Live Feed
+          </span>
+        </div>
+        <!-- Search Input -->
+        <div class="relative">
+          <input id="watchlistSearch" type="text" placeholder="ค้นหาชื่อหุ้น หรือ Symbol..." class="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-fin-bg border border-fin-border text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          <span class="absolute left-2.5 top-1.5 text-slate-500 text-xs">🔍</span>
+        </div>
+        <!-- Category Filter Pills -->
+        <div class="flex items-center gap-1 overflow-x-auto pb-0.5">
+          <button data-cat="all" class="cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white">ทั้งหมด</button>
+          <button data-cat="thai" class="cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-fin-bg text-slate-400 hover:text-slate-200 border border-fin-border">หุ้นไทย SET</button>
+          <button data-cat="us" class="cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-fin-bg text-slate-400 hover:text-slate-200 border border-fin-border">หุ้นสหรัฐฯ</button>
+          <button data-cat="crypto" class="cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-fin-bg text-slate-400 hover:text-slate-200 border border-fin-border">คริปโต 24 ชม.</button>
+          <button data-cat="gold" class="cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-fin-bg text-slate-400 hover:text-slate-200 border border-fin-border">ทองคำ</button>
+        </div>
+      </div>
+
+      <!-- Watchlist Items -->
+      <div id="watchlistContainer" class="divide-y divide-fin-border/80 max-h-[340px] lg:max-h-[760px] overflow-y-auto"></div>
+    </aside>
+
+    <!-- CENTER COLUMN: LIVE CHART + PORTFOLIO & HISTORY DASHBOARD -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+
+      <!-- CHART CARD -->
+      <div class="bg-fin-card border border-fin-border rounded-2xl overflow-hidden shadow-xl flex flex-col">
+        <!-- Asset Header Above Chart -->
+        <div class="px-4 py-3 border-b border-fin-border bg-fin-card2/70 flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="activeAssetName" class="text-base sm:text-lg font-bold text-white truncate">เอ็นวิเดีย (NVIDIA Corp.)</h2>
+              <span id="activeAssetSymbol" class="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-fin-bg text-slate-200 border border-slate-700">NASDAQ:NVDA</span>
+              <span id="activeAssetCatBadge" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-sky-500/15 text-sky-400 border-sky-500/30">หุ้นสหรัฐฯ</span>
+            </div>
+            <div class="flex flex-wrap items-baseline gap-2.5 mt-1">
+              <span id="activeAssetPriceThb" class="font-mono text-xl sm:text-2xl font-bold text-white tabular-nums">฿0.00</span>
+              <span id="activeAssetChangePct" class="font-mono text-xs sm:text-sm font-bold px-2 py-0.5 rounded-md tabular-nums">+0.00%</span>
+              <span id="activeAssetPriceUsd" class="font-mono text-xs text-slate-400 tabular-nums">($0.00)</span>
+            </div>
+          </div>
+
+          <!-- Chart Mode Toggle: TradingView vs Live 24/7 Canvas -->
+          <div class="flex items-center gap-1 bg-fin-bg border border-fin-border p-1 rounded-xl shrink-0">
+            <button id="btnChartTV" class="btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white">
+              กราฟจริง TradingView
+            </button>
+            <button id="btnChartCanvas" class="btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200">
+              กราฟเรียลไทม์ 24 ชม.
+            </button>
+          </div>
+        </div>
+
+        <!-- Chart Viewport -->
+        <div class="relative w-full h-[380px] sm:h-[430px] bg-fin-bg">
+          <!-- TradingView Host -->
+          <div id="tvChartHost" class="tv-shell"></div>
+          <!-- Live Tick Canvas Host -->
+          <div id="canvasChartHost" class="hidden w-full h-full relative">
+            <canvas id="liveTickCanvas" class="block w-full h-full"></canvas>
+            <div class="pointer-events-none absolute top-3 left-3 bg-fin-bg/80 backdrop-blur-sm border border-fin-border rounded-lg px-2.5 py-1 text-[11px] font-mono text-slate-300">
+              ● Live Tick 1s (THB) • Bid/Ask Spread Active
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PORTFOLIO SUMMARY & TABS DASHBOARD -->
+      <div class="bg-fin-card border border-fin-border rounded-2xl overflow-hidden shadow-xl flex flex-col">
+        <!-- 4 Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 border-b border-fin-border bg-fin-card2/40">
+          <div class="bg-fin-bg border border-fin-border rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">มูลค่าพอร์ตรวม</div>
+            <div id="sumNetWorth" class="font-mono text-sm sm:text-base font-bold text-white mt-0.5 tabular-nums">฿100,000.00</div>
+          </div>
+          <div class="bg-fin-bg border border-fin-border rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">เงินสดคงเหลือ</div>
+            <div id="sumCash" class="font-mono text-sm sm:text-base font-bold text-amber-300 mt-0.5 tabular-nums">฿100,000.00</div>
+          </div>
+          <div class="bg-fin-bg border border-fin-border rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">ต้นทุนรวมในหุ้น</div>
+            <div id="sumInvested" class="font-mono text-sm sm:text-base font-bold text-sky-300 mt-0.5 tabular-nums">฿0.00</div>
+          </div>
+          <div class="bg-fin-bg border border-fin-border rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">กำไร/ขาดทุนเรียลไทม์</div>
+            <div id="sumPnl" class="font-mono text-sm sm:text-base font-bold text-slate-300 mt-0.5 tabular-nums">฿0.00 (0.00%)</div>
+          </div>
+        </div>
+
+        <!-- Dashboard Tabs -->
+        <div class="flex overflow-x-auto border-b border-fin-border px-3 pt-2 gap-1.5 bg-fin-bg/40">
+          <button data-dtab="portfolio" class="dtab-btn shrink-0 px-3.5 py-2 text-xs font-semibold rounded-t-xl border-t border-x border-fin-border bg-fin-card text-emerald-400">
+            💼 พอร์ตหุ้นของฉัน
+          </button>
+          <button data-dtab="orders" class="dtab-btn shrink-0 px-3.5 py-2 text-xs font-semibold rounded-t-xl border-t border-x border-transparent text-slate-400 hover:text-slate-200">
+            📜 ประวัติซื้อ-ขาย
+          </button>
+          <button data-dtab="wallet" class="dtab-btn shrink-0 px-3.5 py-2 text-xs font-semibold rounded-t-xl border-t border-x border-transparent text-slate-400 hover:text-slate-200">
+            💳 ประวัติเติมเงิน/ถอนเงิน
+          </button>
+        </div>
+
+        <!-- Tab 1: Portfolio Holdings Table -->
+        <div id="dtab-portfolio" class="dtab-panel p-3 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="text-slate-400 border-b border-fin-border">
+                <th class="py-2 px-2">สินทรัพย์</th>
+                <th class="py-2 px-2 text-right">จำนวน</th>
+                <th class="py-2 px-2 text-right">ต้นทุนเฉลี่ย</th>
+                <th class="py-2 px-2 text-right">ราคาสด</th>
+                <th class="py-2 px-2 text-right">มูลค่าตลาด</th>
+                <th class="py-2 px-2 text-right">กำไร/ขาดทุน</th>
+                <th class="py-2 px-2 text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="portfolioTableBody" class="divide-y divide-fin-border/60"></tbody>
+          </table>
+        </div>
+
+        <!-- Tab 2: Order History -->
+        <div id="dtab-orders" class="dtab-panel hidden p-3 overflow-x-auto max-h-[300px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="text-slate-400 border-b border-fin-border">
+                <th class="py-2 px-2">วัน-เวลา</th>
+                <th class="py-2 px-2">ประเภท</th>
+                <th class="py-2 px-2">สินทรัพย์</th>
+                <th class="py-2 px-2 text-right">จำนวน</th>
+                <th class="py-2 px-2 text-right">ราคา/หน่วย</th>
+                <th class="py-2 px-2 text-right">ยอดรวม (บาท)</th>
+              </tr>
+            </thead>
+            <tbody id="orderHistoryBody" class="divide-y divide-fin-border/60"></tbody>
+          </table>
+        </div>
+
+        <!-- Tab 3: Wallet History -->
+        <div id="dtab-wallet" class="dtab-panel hidden p-3 overflow-x-auto max-h-[300px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="text-slate-400 border-b border-fin-border">
+                <th class="py-2 px-2">วัน-เวลา</th>
+                <th class="py-2 px-2">รายการ</th>
+                <th class="py-2 px-2">รหัสอ้างอิง</th>
+                <th class="py-2 px-2 text-right">จำนวนเงิน (บาท)</th>
+                <th class="py-2 px-2 text-right">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="walletHistoryBody" class="divide-y divide-fin-border/60"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: BUY / SELL ORDER PANEL & WALLET CARD -->
+    <aside class="lg:col-span-3 flex flex-col gap-4">
+
+      <!-- ORDER EXECUTION CARD -->
+      <div class="bg-fin-card border border-fin-border rounded-2xl p-4 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">⚡ ส่งคำสั่งซื้อ-ขาย</h2>
+          <span id="orderAssetCode" class="font-mono text-xs font-bold text-emerald-400">NVDA</span>
+        </div>
+
+        <!-- Buy / Sell Toggle -->
+        <div class="grid grid-cols-2 gap-1.5 bg-fin-bg p-1 rounded-xl border border-fin-border">
+          <button id="btnSideBuy" class="btn-press py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow">
+            ซื้อ (Buy)
+          </button>
+          <button id="btnSideSell" class="btn-press py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200">
+            ขาย (Sell)
+          </button>
+        </div>
+
+        <!-- Live Bid / Ask Info -->
+        <div class="bg-fin-bg border border-fin-border rounded-xl p-3 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">ราคาตลาดปัจจุบัน</span>
+            <span id="orderLivePrice" class="font-mono font-bold text-white tabular-nums">฿0.00</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">เงินสดพร้อมลงทุน</span>
+            <span id="orderCashAvail" class="font-mono font-semibold text-amber-300 tabular-nums">฿100,000.00</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">ถือครองอยู่</span>
+            <span id="orderSharesOwned" class="font-mono font-semibold text-sky-300 tabular-nums">0.0000 หน่วย</span>
+          </div>
+        </div>
+
+        <!-- Input THB Amount -->
+        <div class="space-y-1">
+          <label class="flex items-center justify-between text-xs text-slate-300 font-medium">
+            <span>จำนวนเงิน (บาท)</span>
+            <span class="text-[10px] text-slate-500">THB</span>
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-2.5 text-slate-400 font-mono text-sm">฿</span>
+            <input id="inputOrderThb" type="number" min="0" step="any" placeholder="0.00" class="w-full pl-8 pr-3 py-2 rounded-xl font-mono text-sm bg-fin-bg border border-fin-border text-white focus:outline-none focus:border-emerald-500 tabular-nums" />
+          </div>
+        </div>
+
+        <!-- Input Shares Quantity -->
+        <div class="space-y-1">
+          <label class="flex items-center justify-between text-xs text-slate-300 font-medium">
+            <span>จำนวนหุ้น / หน่วย</span>
+            <span class="text-[10px] text-slate-500">Shares</span>
+          </label>
+          <input id="inputOrderShares" type="number" min="0" step="any" placeholder="0.0000" class="w-full px-3 py-2 rounded-xl font-mono text-sm bg-fin-bg border border-fin-border text-white focus:outline-none focus:border-emerald-500 tabular-nums" />
+        </div>
+
+        <!-- Quick Percentage Buttons -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <button data-pct="0.25" class="pct-btn btn-press py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-300">25%</button>
+          <button data-pct="0.50" class="pct-btn btn-press py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-300">50%</button>
+          <button data-pct="0.75" class="pct-btn btn-press py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-300">75%</button>
+          <button data-pct="1.00" class="pct-btn btn-press py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-fin-bg hover:bg-slate-800 border border-fin-border text-amber-300">100%</button>
+        </div>
+
+        <!-- Execute Button -->
+        <button id="btnExecuteOrder" class="btn-press w-full py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20">
+          ยืนยันคำสั่งซื้อ (Buy)
+        </button>
+      </div>
+
+      <!-- QUICK WALLET & QR TOP-UP CARD -->
+      <div class="bg-gradient-to-br from-fin-card2 to-fin-card border border-fin-border rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-200">💳 กระเป๋าเงินลงทุน (Wallet)</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">PromptPay QR</span>
+        </div>
+        <div class="text-xs text-slate-400 leading-relaxed">
+          ต้องการเพิ่มทุนจำลอง? สามารถสร้าง <strong class="text-slate-200">QR Code PromptPay</strong> เพื่อเติมเงินเข้าพอร์ต หรือจำลองการถอนเงินได้ทันทีตลอด 24 ชม.
+        </div>
+        <button id="btnCardTopUp" class="btn-press w-full py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md">
+          ＋ เติมเงิน / ถอนเงิน (QR Code)
+        </button>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <!-- =========================================================
+       QR CODE PROMPTPAY DEPOSIT / WITHDRAW MODAL (SIMULATION)
+       ========================================================= -->
+  <div id="walletModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-fin-card border border-slate-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl my-auto">
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 border-b border-fin-border bg-fin-card2 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+          <span>💳</span> กระเป๋าเงิน & เติมเงิน QR PromptPay
+        </h3>
+        <button id="btnCloseWalletModal" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <!-- Deposit / Withdraw Tabs -->
+      <div class="grid grid-cols-2 border-b border-fin-border bg-fin-bg/60 p-1.5 gap-1.5">
+        <button id="tabBtnDeposit" class="py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">📥 เติมเงิน (QR Code)</button>
+        <button id="tabBtnWithdraw" class="py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white">📤 ถอนเงินจำลอง</button>
+      </div>
+
+      <!-- DEPOSIT VIEW -->
+      <div id="walletDepositView" class="p-5 space-y-4">
+        <!-- Step 1: Select Amount -->
+        <div id="qrStepInput" class="space-y-4">
+          <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+            ℹ️ ระบบจำลองการชำระเงิน (Demo) — ไม่มีการหักเงินจริงจากบัญชีธนาคาร
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">เลือกจำนวนเงินที่ต้องการเติม (บาท)</label>
+            <div class="grid grid-cols-3 gap-2 mb-2.5">
+              <button data-qamt="1000" class="qamt-btn btn-press py-2 rounded-xl text-xs font-mono font-bold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-200">฿1,000</button>
+              <button data-qamt="5000" class="qamt-btn btn-press py-2 rounded-xl text-xs font-mono font-bold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-200">฿5,000</button>
+              <button data-qamt="10000" class="qamt-btn btn-press py-2 rounded-xl text-xs font-mono font-bold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-200">฿10,000</button>
+              <button data-qamt="50000" class="qamt-btn btn-press py-2 rounded-xl text-xs font-mono font-bold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-200">฿50,000</button>
+              <button data-qamt="100000" class="qamt-btn btn-press py-2 rounded-xl text-xs font-mono font-bold bg-fin-bg hover:bg-slate-800 border border-fin-border text-amber-300">฿100,000</button>
+              <button data-qamt="500000" class="qamt-btn btn-press py-2 rounded-xl text-xs font-mono font-bold bg-fin-bg hover:bg-slate-800 border border-fin-border text-emerald-300">฿500,000</button>
+            </div>
+            <div class="relative">
+              <span class="absolute left-3 top-2.5 text-slate-400 font-mono">฿</span>
+              <input id="inputDepositAmt" type="number" min="100" step="100" value="10000" class="w-full pl-8 pr-3 py-2.5 rounded-xl font-mono text-base font-bold bg-fin-bg border border-fin-border text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+          <button id="btnGenerateQR" class="btn-press w-full py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg">
+            สร้าง QR Code ชำระเงิน
+          </button>
+        </div>
+
+        <!-- Step 2: Generated Thai PromptPay QR Code -->
+        <div id="qrStepDisplay" class="hidden space-y-3.5">
+          <!-- Authentic Thai QR Payment Frame -->
+          <div class="bg-white rounded-2xl overflow-hidden shadow-lg border border-slate-200 text-slate-900">
+            <!-- PromptPay Navy Header -->
+            <div class="bg-[#113566] text-white px-4 py-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold tracking-wider uppercase">THAI QR PAYMENT</span>
+              </div>
+              <span class="text-[11px] font-bold bg-white/15 px-2 py-0.5 rounded">PromptPay</span>
+            </div>
+
+            <div class="p-4 flex flex-col items-center">
+              <div class="text-xs font-bold text-[#113566] mb-2">ThaiTrade 24/7 Sandbox</div>
+              <!-- Canvas QR Matrix -->
+              <div class="p-2 bg-white border-2 border-[#113566]/20 rounded-xl shadow-inner">
+                <canvas id="qrCanvas" width="180" height="180" class="block"></canvas>
+              </div>
+              <div class="mt-3 text-center">
+                <div class="text-[11px] text-slate-500">ยอดชำระเงิน</div>
+                <div id="qrDisplayAmt" class="font-mono text-2xl font-bold text-[#113566] tabular-nums">฿10,000.00</div>
+              </div>
+              <div class="mt-2 w-full flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-200 pt-2 font-mono">
+                <span>Ref: <strong id="qrRefId" class="text-slate-700">TT247-000000</strong></span>
+                <span>หมดอายุใน <strong id="qrCountdown" class="text-rose-600 tabular-nums">15:00</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-center text-amber-300">
+            ⚠️ ระบบจำลองการชำระเงิน (Demo) — ไม่มีการหักเงินจริง
+          </div>
+
+          <!-- Confirm Simulated Scan Button -->
+          <div class="flex gap-2">
+            <button id="btnBackToAmt" class="btn-press px-4 py-2.5 rounded-xl text-xs font-semibold bg-fin-bg hover:bg-slate-800 border border-fin-border text-slate-300">
+              ย้อนกลับ
+            </button>
+            <button id="btnConfirmQR" class="btn-press flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2">
+              <span>✅ จำลองการสแกนจ่ายสำเร็จ (ยืนยันรับเงิน)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: Success State -->
+        <div id="qrStepSuccess" class="hidden py-6 text-center space-y-3">
+          <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-3xl text-emerald-400">
+            ✓
+          </div>
+          <h4 class="text-lg font-bold text-white">เติมเงินเข้าพอร์ตสำเร็จ!</h4>
+          <p id="qrSuccessText" class="text-sm text-slate-300 font-mono">+฿10,000.00</p>
+          <button id="btnCloseAfterSuccess" class="btn-press px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+            กลับไปลงทุนต่อ
+          </button>
+        </div>
+      </div>
+
+      <!-- WITHDRAW VIEW -->
+      <div id="walletWithdrawView" class="hidden p-5 space-y-4">
+        <div class="bg-fin-bg border border-fin-border rounded-xl p-3 flex items-center justify-between text-xs">
+          <span class="text-slate-400">เงินสดที่ถอนได้</span>
+          <span id="withdrawAvailCash" class="font-mono font-bold text-amber-300 tabular-nums">฿100,000.00</span>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">จำนวนเงินที่ต้องการถอนจำลอง (บาท)</label>
+          <div class="relative">
+            <span class="absolute left-3 top-2.5 text-slate-400 font-mono">฿</span>
+            <input id="inputWithdrawAmt" type="number" min="100" step="100" placeholder="5000" class="w-full pl-8 pr-3 py-2.5 rounded-xl font-mono text-base font-bold bg-fin-bg border border-fin-border text-white focus:outline-none focus:border-rose-500" />
+          </div>
+        </div>
+        <button id="btnConfirmWithdraw" class="btn-press w-full py-3 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-lg">
+          ยืนยันการถอนเงินจำลอง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       RESET CONFIRMATION MODAL (No confirm() used)
+       ========================================================= -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-fin-card border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-white flex items-center gap-2">⚠️ รีเซ็ตพอร์ตจำลอง?</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        เงินสดจะถูกรีเซ็ตกลับเป็น <strong class="text-amber-300">฿100,000.00</strong> และล้างหุ้นที่ถือครอง รวมถึงประวัติซื้อ-ขายและประวัติการเติมเงินทั้งหมด คุณต้องการดำเนินการต่อหรือไม่?
+      </p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelReset" class="btn-press px-4 py-2 rounded-xl text-xs font-semibold bg-fin-bg hover:bg-slate-800 text-slate-300 border border-fin-border">ยกเลิก</button>
+        <button id="btnConfirmReset" class="btn-press px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white">ยืนยันรีเซ็ตพอร์ต</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-300 bg-slate-900 border border-slate-700 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-2xl">
+    ดำเนินการเรียบร้อย
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * ThaiTrade 24/7 Live — Continuous Real-Time Trading Simulator Engine
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'thaitrade_247_live_v1';
+    const USD_TO_THB = 34.50;
+
+    // 1. ASSET DEFINITIONS (Real Symbols + Base Prices in THB)
+    const ASSETS = [
+      // US Stocks
+      { id: 'NVDA', name: 'เอ็นวิเดีย (NVIDIA Corp.)', symbol: 'NASDAQ:NVDA', cat: 'us', catLabel: 'หุ้นสหรัฐฯ', currency: 'USD', basePriceUsd: 138.50, vol: 0.0022 },
+      { id: 'AAPL', name: 'แอปเปิล (Apple Inc.)', symbol: 'NASDAQ:AAPL', cat: 'us', catLabel: 'หุ้นสหรัฐฯ', currency: 'USD', basePriceUsd: 234.20, vol: 0.0014 },
+      { id: 'TSLA', name: 'เทสลา (Tesla Inc.)', symbol: 'NASDAQ:TSLA', cat: 'us', catLabel: 'หุ้นสหรัฐฯ', currency: 'USD', basePriceUsd: 352.80, vol: 0.0030 },
+      { id: 'MSFT', name: 'ไมโครซอฟท์ (Microsoft)', symbol: 'NASDAQ:MSFT', cat: 'us', catLabel: 'หุ้นสหรัฐฯ', currency: 'USD', basePriceUsd: 428.60, vol: 0.0013 },
+      { id: 'GOOGL', name: 'กูเกิล (Alphabet Inc.)', symbol: 'NASDAQ:GOOGL', cat: 'us', catLabel: 'หุ้นสหรัฐฯ', currency: 'USD', basePriceUsd: 176.40, vol: 0.0016 },
+      // Thai Stocks (SET)
+      { id: 'PTT', name: 'ปตท. (PTT Public Co.)', symbol: 'SET:PTT', cat: 'thai', catLabel: 'หุ้นไทย SET', currency: 'THB', basePriceThb: 33.25, vol: 0.0012 },
+      { id: 'AOT', name: 'ท่าอากาศยานไทย (AOT)', symbol: 'SET:AOT', cat: 'thai', catLabel: 'หุ้นไทย SET', currency: 'THB', basePriceThb: 61.50, vol: 0.0014 },
+      { id: 'ADVANC', name: 'เอไอเอส (ADVANC)', symbol: 'SET:ADVANC', cat: 'thai', catLabel: 'หุ้นไทย SET', currency: 'THB', basePriceThb: 288.00, vol: 0.0013 },
+      { id: 'KBANK', name: 'ธนาคารกสิกรไทย (KBANK)', symbol: 'SET:KBANK', cat: 'thai', catLabel: 'หุ้นไทย SET', currency: 'THB', basePriceThb: 154.50, vol: 0.0012 },
+      { id: 'DELTA', name: 'เดลต้า อีเลคโทรนิคส์', symbol: 'SET:DELTA', cat: 'thai', catLabel: 'หุ้นไทย SET', currency: 'THB', basePriceThb: 146.00, vol: 0.0024 },
+      // Crypto 24/7
+      { id: 'BTC', name: 'บิตคอยน์ (Bitcoin)', symbol: 'BINANCE:BTCUSDT', cat: 'crypto', catLabel: 'คริปโต 24 ชม.', currency: 'USD', basePriceUsd: 96400.00, vol: 0.0018, binancePair: 'BTCUSDT' },
+      { id: 'ETH', name: 'อีเธอเรียม (Ethereum)', symbol: 'BINANCE:ETHUSDT', cat: 'crypto', catLabel: 'คริปโต 24 ชม.', currency: 'USD', basePriceUsd: 3620.00, vol: 0.0020, binancePair: 'ETHUSDT' },
+      // Gold
+      { id: 'XAU', name: 'ทองคำโลก (Gold Spot)', symbol: 'OANDA:XAUUSD', cat: 'gold', catLabel: 'ทองคำ', currency: 'USD', basePriceUsd: 2655.00, vol: 0.0009 }
+    ];
+
+    const CAT_BADGE = {
+      us: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+      thai: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+      crypto: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+      gold: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+    };
+
+    // Live Market Data Store (in memory, updated every 1s)
+    const market = {};
+    ASSETS.forEach(a => {
+      const startThb = a.currency === 'USD' ? a.basePriceUsd * USD_TO_THB : a.basePriceThb;
+      const history = [];
+      let p = startThb;
+      for (let i = 0; i < 60; i++) {
+        p = p * (1 + (Math.random() - 0.5) * a.vol);
+        history.push(p);
+      }
+      market[a.id] = {
+        priceThb: p,
+        openThb: startThb,
+        prevThb: p,
+        changePct: ((p - startThb) / startThb) * 100,
+        lastDir: 0, // 1 up, -1 down, 0 neutral
+        history // last 60 ticks for Live Canvas Chart
+      };
+    });
+
+    // Persistent User Portfolio State
+    function defaultState() {
+      return {
+        cash: 100000,
+        holdings: {}, // { NVDA: { shares: 2.5, avgCostThb: 4750 } }
+        orders: [],
+        walletHistory: [
+          { time: getThaiDateTimeShort(), type: 'เริ่มต้นบัญชี', ref: 'INIT-SANDBOX', amount: 100000, status: 'สำเร็จ' }
+        ],
+        selectedId: 'NVDA',
+        chartMode: 'tv', // 'tv' | 'canvas'
+        orderSide: 'buy'
+      };
+    }
+
+    let state = defaultState();
+    let activeCatFilter = 'all';
+    let searchQuery = '';
+    let activeDashTab = 'portfolio';
+    let startTimestamp = Date.now();
+    let qrTimerInterval = null;
+    let currentQrAmt = 0;
+    let currentQrRef = '';
+
+    // -------------------------------------------------------------------------
+    // 2. HELPERS & FORMATTING
+    // -------------------------------------------------------------------------
+    function fmtThb(n) {
+      return '฿' + Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtUsd(n) {
+      return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtShares(n) {
+      return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+    }
+    function getAsset(id) {
+      return ASSETS.find(a => a.id === id) || ASSETS[0];
+    }
+    function getThaiDateTimeShort() {
+      const now = new Date();
+      return new Intl.DateTimeFormat('th-TH', {
+        timeZone: 'Asia/Bangkok',
+        day: '2-digit', month: 'short', year: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(now);
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state = { ...defaultState(), ...parsed };
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2500);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. CONTINUOUS 24/7 LIVE CLOCK & PRICE ENGINE (NEVER STOPS)
+    // -------------------------------------------------------------------------
+    function updateThaiClock() {
+      const now = new Date();
+      const dateStr = new Intl.DateTimeFormat('th-TH', {
+        timeZone: 'Asia/Bangkok',
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      }).format(now);
+      const timeStr = new Intl.DateTimeFormat('th-TH', {
+        timeZone: 'Asia/Bangkok',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(now);
+
+      document.getElementById('liveThaiDate').textContent = dateStr;
+      document.getElementById('liveThaiTime').textContent = `${timeStr} น.`;
+
+      // Uptime counter
+      const upSec = Math.floor((Date.now() - startTimestamp) / 1000);
+      const hh = String(Math.floor(upSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((upSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(upSec % 60).padStart(2, '0');
+      document.getElementById('liveUptime').textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    // Optional live Binance REST sync for BTC & ETH (graceful fallback if blocked)
+    async function syncBinanceCrypto() {
+      try {
+        const res = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbols=["BTCUSDT","ETHUSDT"]');
+        if (!res.ok) return;
+        const data = await res.json();
+        data.forEach(item => {
+          const id = item.symbol === 'BTCUSDT' ? 'BTC' : item.symbol === 'ETHUSDT' ? 'ETH' : null;
+          if (!id || !market[id]) return;
+          const usd = parseFloat(item.lastPrice);
+          const pct = parseFloat(item.priceChangePercent);
+          if (!isNaN(usd) && usd > 0) {
+            const newThb = usd * USD_TO_THB;
+            market[id].prevThb = market[id].priceThb;
+            market[id].priceThb = newThb;
+            market[id].changePct = isNaN(pct) ? market[id].changePct : pct;
+            market[id].openThb = newThb / (1 + market[id].changePct / 100);
+          }
+        });
+      } catch (e) {
+        // Silent fallback to continuous micro-tick simulation
+      }
+    }
+
+    // 1-Second Continuous Tick Engine
+    function tickAllPrices() {
+      ASSETS.forEach(a => {
+        const m = market[a.id];
+        m.prevThb = m.priceThb;
+        // Mean-reverting realistic micro-tick
+        const drift = (m.openThb - m.priceThb) * 0.002;
+        const shock = m.priceThb * (Math.random() - 0.498) * a.vol;
+        m.priceThb = Math.max(0.01, m.priceThb + drift + shock);
+        m.changePct = ((m.priceThb - m.openThb) / m.openThb) * 100;
+        m.lastDir = m.priceThb > m.prevThb ? 1 : (m.priceThb < m.prevThb ? -1 : 0);
+
+        m.history.push(m.priceThb);
+        if (m.history.length > 75) m.history.shift();
+      });
+
+      updateWatchlistPricesOnly();
+      updateActiveAssetHeader();
+      updateOrderPanelLive();
+      updatePortfolioSummaryAndTable();
+      if (state.chartMode === 'canvas') drawLiveTickCanvas();
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. WATCHLIST RENDERING (Zero-Flicker)
+    // -------------------------------------------------------------------------
+    function renderWatchlistStructure() {
+      const container = document.getElementById('watchlistContainer');
+      container.innerHTML = '';
+
+      const filtered = ASSETS.filter(a => {
+        const matchCat = activeCatFilter === 'all' || a.cat === activeCatFilter;
+        const q = searchQuery.toLowerCase();
+        const matchQ = !q || a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q) || a.symbol.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">ไม่พบสินทรัพย์ที่ค้นหา</div>`;
+        return;
+      }
+
+      filtered.forEach(a => {
+        const m = market[a.id];
+        const isSel = a.id === state.selectedId;
+        const row = document.createElement('button');
+        row.id = `wl-row-${a.id}`;
+        row.className = `w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition ${
+          isSel ? 'bg-emerald-500/10 border-l-4 border-emerald-500' : 'hover:bg-fin-card2/80 border-l-4 border-transparent'
+        }`;
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-xs font-bold ${isSel ? 'text-emerald-400' : 'text-white'}">${a.id}</span>
+              <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold border ${CAT_BADGE[a.cat]}">${a.catLabel}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate mt-0.5">${a.name}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div id="wl-price-${a.id}" class="font-mono text-xs font-bold text-slate-100 tabular-nums px-1 rounded">${fmtThb(m.priceThb)}</div>
+            <div id="wl-pct-${a.id}" class="font-mono text-[10px] font-semibold tabular-nums mt-0.5 ${m.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+              ${m.changePct >= 0 ? '+' : ''}${m.changePct.toFixed(2)}%
+            </div>
+          </div>
+        `;
+        row.addEventListener('click', () => selectAsset(a.id));
+        container.appendChild(row);
+      });
+    }
+
+    function updateWatchlistPricesOnly() {
+      ASSETS.forEach(a => {
+        const pEl = document.getElementById(`wl-price-${a.id}`);
+        const pctEl = document.getElementById(`wl-pct-${a.id}`);
+        if (!pEl || !pctEl) return;
+        const m = market[a.id];
+        pEl.textContent = fmtThb(m.priceThb);
+        pEl.classList.remove('tick-up', 'tick-down');
+        void pEl.offsetWidth; // trigger reflow for animation
+        if (m.lastDir === 1) pEl.classList.add('tick-up');
+        else if (m.lastDir === -1) pEl.classList.add('tick-down');
+
+        pctEl.textContent = `${m.changePct >= 0 ? '+' : ''}${m.changePct.toFixed(2)}%`;
+        pctEl.className = `font-mono text-[10px] font-semibold tabular-nums mt-0.5 ${m.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. CHART INTEGRATION (TradingView + Live Tick 24/7 Canvas)
+    // -------------------------------------------------------------------------
+    function selectAsset(id) {
+      state.selectedId = id;
+      saveState();
+      renderWatchlistStructure();
+      updateActiveAssetHeader();
+      updateOrderPanelLive();
+      // Reset order inputs when switching asset
+      document.getElementById('inputOrderThb').value = '';
+      document.getElementById('inputOrderShares').value = '';
+
+      if (state.chartMode === 'tv') mountTradingViewChart();
+      else drawLiveTickCanvas();
+    }
+
+    function updateActiveAssetHeader() {
+      const a = getAsset(state.selectedId);
+      const m = market[a.id];
+      document.getElementById('activeAssetName').textContent = a.name;
+      document.getElementById('activeAssetSymbol').textContent = a.symbol;
+      const badge = document.getElementById('activeAssetCatBadge');
+      badge.textContent = a.catLabel;
+      badge.className = `px-2 py-0.5 rounded-md text-[10px] font-semibold border ${CAT_BADGE[a.cat]}`;
+
+      document.getElementById('activeAssetPriceThb').textContent = fmtThb(m.priceThb);
+      const pctEl = document.getElementById('activeAssetChangePct');
+      pctEl.textContent = `${m.changePct >= 0 ? '+' : ''}${m.changePct.toFixed(2)}%`;
+      pctEl.className = `font-mono text-xs sm:text-sm font-bold px-2 py-0.5 rounded-md tabular-nums ${
+        m.changePct >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'
+      }`;
+
+      const usdEl = document.getElementById('activeAssetPriceUsd');
+      if (a.currency === 'USD') {
+        usdEl.textContent = `(${fmtUsd(m.priceThb / USD_TO_THB)})`;
+        usdEl.classList.remove('hidden');
+      } else {
+        usdEl.classList.add('hidden');
+      }
+    }
+
+    function mountTradingViewChart() {
+      const host = document.getElementById('tvChartHost');
+      const a = getAsset(state.selectedId);
+      host.innerHTML = '';
+
+      const container = document.createElement('div');
+      container.className = 'tradingview-widget-container';
+      const widgetDiv = document.createElement('div');
+      widgetDiv.className = 'tradingview-widget-container__widget';
+      container.appendChild(widgetDiv);
+
+      const script = document.createElement('script');
+      script.type = 'text/javascript';
+      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+      script.async = true;
+      script.textContent = JSON.stringify({
+        autosize: true,
+        symbol: a.symbol,
+        interval: '15',
+        timezone: 'Asia/Bangkok',
+        theme: 'dark',
+        style: '1',
+        locale: 'th_TH',
+        allow_symbol_change: true,
+        hide_side_toolbar: true,
+        calendar: false,
+        support_host: 'https://www.tradingview.com'
+      });
+
+      container.appendChild(script);
+      host.appendChild(container);
+    }
+
+    function drawLiveTickCanvas() {
+      const canvas = document.getElementById('liveTickCanvas');
+      const parent = canvas.parentElement;
+      if (!parent || parent.classList.contains('hidden')) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const m = market[state.selectedId];
+      const data = m.history;
+      if (data.length < 2) return;
+
+      const padTop = 45, padBot = 30, padLeft = 14, padRight = 78;
+      const chartW = w - padLeft - padRight;
+      const chartH = h - padTop - padBot;
+
+      let min = Math.min(...data);
+      let max = Math.max(...data);
+      if (max === min) { max += 1; min -= 1; }
+      const range = max - min;
+      min -= range * 0.1;
+      max += range * 0.1;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(31, 41, 55, 0.8)';
+      ctx.lineWidth = 1;
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'left';
+
+      for (let i = 0; i <= 4; i++) {
+        const y = padTop + (chartH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+
+        const val = max - ((max - min) / 4) * i;
+        ctx.fillText(val.toLocaleString('th-TH', { maximumFractionDigits: 2 }), w - padRight + 6, y + 4);
+      }
+
+      const isUp = m.changePct >= 0;
+      const lineColor = isUp ? '#10b981' : '#ef4444';
+
+      // Area Gradient
+      const grad = ctx.createLinearGradient(0, padTop, 0, h - padBot);
+      grad.addColorStop(0, isUp ? 'rgba(16, 185, 129, 0.28)' : 'rgba(239, 68, 68, 0.28)');
+      grad.addColorStop(1, 'rgba(11, 17, 32, 0.0)');
+
+      ctx.beginPath();
+      data.forEach((val, idx) => {
+        const x = padLeft + (idx / (data.length - 1)) * chartW;
+        const y = padTop + ((max - val) / (max - min)) * chartH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Fill under line
+      ctx.lineTo(padLeft + chartW, h - padBot);
+      ctx.lineTo(padLeft, h - padBot);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Current Live Price Dot & Dashed Line
+      const lastVal = data[data.length - 1];
+      const lastX = padLeft + chartW;
+      const lastY = padTop + ((max - lastVal) / (max - min)) * chartH;
+
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = lineColor;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, lastY);
+      ctx.lineTo(w - padRight, lastY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = lineColor;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Price tag on right axis
+      ctx.fillStyle = lineColor;
+      ctx.fillRect(w - padRight + 2, lastY - 10, padRight - 6, 20);
+      ctx.fillStyle = '#0b1120';
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.fillText(lastVal.toLocaleString('th-TH', { maximumFractionDigits: 2 }), w - padRight + 6, lastY + 3.5);
+    }
+
+    function setChartMode(mode) {
+      state.chartMode = mode;
+      saveState();
+      const isTV = mode === 'tv';
+      document.getElementById('tvChartHost').classList.toggle('hidden', !isTV);
+      document.getElementById('canvasChartHost').classList.toggle('hidden', isTV);
+
+      document.getElementById('btnChartTV').className = `btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-semibold ${isTV ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'}`;
+      document.getElementById('btnChartCanvas').className = `btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-semibold ${!isTV ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'}`;
+
+      if (isTV) mountTradingViewChart();
+      else drawLiveTickCanvas();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. ORDER EXECUTION & PORTFOLIO LOGIC
+    // -------------------------------------------------------------------------
+    function setOrderSide(side) {
+      state.orderSide = side;
+      const isBuy = side === 'buy';
+      document.getElementById('btnSideBuy').className = `btn-press py-2 rounded-lg text-xs font-bold ${isBuy ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`;
+      document.getElementById('btnSideSell').className = `btn-press py-2 rounded-lg text-xs font-bold ${!isBuy ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`;
+
+      const execBtn = document.getElementById('btnExecuteOrder');
+      execBtn.textContent = isBuy ? 'ยืนยันคำสั่งซื้อ (Buy)' : 'ยืนยันคำสั่งขาย (Sell)';
+      execBtn.className = `btn-press w-full py-3 rounded-xl text-sm font-bold text-white shadow-lg ${
+        isBuy ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20' : 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/20'
+      }`;
+    }
+
+    function updateOrderPanelLive() {
+      const a = getAsset(state.selectedId);
+      const price = market[a.id].priceThb;
+      const owned = state.holdings[a.id]?.shares || 0;
+
+      document.getElementById('orderAssetCode').textContent = a.id;
+      document.getElementById('orderLivePrice').textContent = fmtThb(price);
+      document.getElementById('orderCashAvail').textContent = fmtThb(state.cash);
+      document.getElementById('orderSharesOwned').textContent = `${fmtShares(owned)} หน่วย`;
+      document.getElementById('headerCashBalance').textContent = fmtThb(state.cash);
+      document.getElementById('withdrawAvailCash').textContent = fmtThb(state.cash);
+    }
+
+    function executeOrder() {
+      const a = getAsset(state.selectedId);
+      const price = market[a.id].priceThb;
+      const thbInput = parseFloat(document.getElementById('inputOrderThb').value);
+      const sharesInput = parseFloat(document.getElementById('inputOrderShares').value);
+
+      let shares = sharesInput;
+      let totalThb = thbInput;
+
+      if (!shares || shares <= 0 || !totalThb || totalThb <= 0) {
+        return showToast('⚠️ กรุณาระบุจำนวนเงินหรือจำนวนหุ้นที่ต้องการ');
+      }
+
+      if (state.orderSide === 'buy') {
+        if (totalThb > state.cash + 0.01) {
+          return showToast('❌ เงินสดคงเหลือไม่พอ กรุณาเติมเงินผ่าน QR Code');
+        }
+        const spend = Math.min(totalThb, state.cash);
+        shares = spend / price;
+        state.cash = Math.max(0, state.cash - spend);
+
+        const prev = state.holdings[a.id] || { shares: 0, avgCostThb: 0 };
+        const newTotalShares = prev.shares + shares;
+        const newAvgCost = ((prev.shares * prev.avgCostThb) + spend) / newTotalShares;
+        state.holdings[a.id] = { shares: newTotalShares, avgCostThb: newAvgCost };
+
+        state.orders.unshift({
+          time: getThaiDateTimeShort(), side: 'BUY', assetId: a.id, assetName: a.name,
+          shares, priceThb: price, totalThb: spend
+        });
+        showToast(`✅ ซื้อ ${a.id} จำนวน ${fmtShares(shares)} หน่วย สำเร็จ!`);
+      } else {
+        const prev = state.holdings[a.id];
+        if (!prev || prev.shares <= 0) {
+          return showToast('❌ คุณยังไม่มีหุ้นนี้ในพอร์ต');
+        }
+        if (shares > prev.shares + 0.0001) {
+          return showToast('❌ จำนวนหุ้นที่ต้องการขายมากกว่าที่ถือครองอยู่');
+        }
+        const sellShares = Math.min(shares, prev.shares);
+        const receiveThb = sellShares * price;
+        state.cash += receiveThb;
+        prev.shares -= sellShares;
+        if (prev.shares < 0.00001) delete state.holdings[a.id];
+
+        state.orders.unshift({
+          time: getThaiDateTimeShort(), side: 'SELL', assetId: a.id, assetName: a.name,
+          shares: sellShares, priceThb: price, totalThb: receiveThb
+        });
+        showToast(`✅ ขาย ${a.id} รับเงินสด ${fmtThb(receiveThb)} สำเร็จ!`);
+      }
+
+      if (state.orders.length > 100) state.orders.pop();
+      document.getElementById('inputOrderThb').value = '';
+      document.getElementById('inputOrderShares').value = '';
+      saveState();
+      updateOrderPanelLive();
+      updatePortfolioSummaryAndTable();
+      renderOrderHistory();
+    }
+
+    function sellAllHolding(assetId) {
+      const prev = state.holdings[assetId];
+      if (!prev || prev.shares <= 0) return;
+      const a = getAsset(assetId);
+      const price = market[assetId].priceThb;
+      const receiveThb = prev.shares * price;
+
+      state.cash += receiveThb;
+      state.orders.unshift({
+        time: getThaiDateTimeShort(), side: 'SELL', assetId: a.id, assetName: a.name,
+        shares: prev.shares, priceThb: price, totalThb: receiveThb
+      });
+      delete state.holdings[assetId];
+      saveState();
+      updateOrderPanelLive();
+      updatePortfolioSummaryAndTable();
+      renderOrderHistory();
+      showToast(`✅ ขาย ${a.id} ทั้งหมด รับเงิน ${fmtThb(receiveThb)}`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. PORTFOLIO SUMMARY & HISTORY TABLES
+    // -------------------------------------------------------------------------
+    function updatePortfolioSummaryAndTable() {
+      let totalMarketVal = 0;
+      let totalCost = 0;
+
+      const tbody = document.getElementById('portfolioTableBody');
+      const keys = Object.keys(state.holdings);
+
+      if (keys.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">ยังไม่มีสินทรัพย์ในพอร์ต — เลือกหุ้นด้านซ้ายและกด "ซื้อ (Buy)" ได้เลย!</td></tr>`;
+      } else {
+        let html = '';
+        keys.forEach(id => {
+          const h = state.holdings[id];
+          const a = getAsset(id);
+          const livePrice = market[id].priceThb;
+          const mktVal = h.shares * livePrice;
+          const costVal = h.shares * h.avgCostThb;
+          const pnl = mktVal - costVal;
+          const pnlPct = costVal > 0 ? (pnl / costVal) * 100 : 0;
+
+          totalMarketVal += mktVal;
+          totalCost += costVal;
+
+          const pnlColor = pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          html += `
+            <tr class="hover:bg-fin-card2/50 transition">
+              <td class="py-2.5 px-2">
+                <div class="font-mono font-bold text-white">${a.id}</div>
+                <div class="text-[10px] text-slate-400 truncate max-w-[120px]">${a.name}</div>
+              </td>
+              <td class="py-2.5 px-2 text-right font-mono tabular-nums text-slate-200">${fmtShares(h.shares)}</td>
+              <td class="py-2.5 px-2 text-right font-mono tabular-nums text-slate-400">${fmtThb(h.avgCostThb)}</td>
+              <td class="py-2.5 px-2 text-right font-mono tabular-nums text-white font-semibold">${fmtThb(livePrice)}</td>
+              <td class="py-2.5 px-2 text-right font-mono tabular-nums text-sky-300 font-semibold">${fmtThb(mktVal)}</td>
+              <td class="py-2.5 px-2 text-right font-mono tabular-nums font-bold ${pnlColor}">
+                ${pnl >= 0 ? '+' : ''}${fmtThb(pnl)}<br>
+                <span class="text-[10px]">(${pnl >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%)</span>
+              </td>
+              <td class="py-2.5 px-2 text-right">
+                <div class="flex items-center justify-end gap-1">
+                  <button onclick="selectAsset('${a.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-semibold">เทรด</button>
+                  <button onclick="sellAllHolding('${a.id}')" class="px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-[10px] font-semibold">ขายหมด</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        });
+        tbody.innerHTML = html;
+      }
+
+      const netWorth = state.cash + totalMarketVal;
+      const totalPnl = totalMarketVal - totalCost;
+      const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
+
+      document.getElementById('sumNetWorth').textContent = fmtThb(netWorth);
+      document.getElementById('sumCash').textContent = fmtThb(state.cash);
+      document.getElementById('sumInvested').textContent = fmtThb(totalCost);
+
+      const pnlEl = document.getElementById('sumPnl');
+      pnlEl.textContent = `${totalPnl >= 0 ? '+' : ''}${fmtThb(totalPnl)} (${totalPnl >= 0 ? '+' : ''}${totalPnlPct.toFixed(2)}%)`;
+      pnlEl.className = `font-mono text-sm sm:text-base font-bold mt-0.5 tabular-nums ${
+        totalPnl > 0 ? 'text-emerald-400' : totalPnl < 0 ? 'text-rose-400' : 'text-slate-300'
+      }`;
+    }
+
+    function renderOrderHistory() {
+      const tbody = document.getElementById('orderHistoryBody');
+      if (state.orders.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">ยังไม่มีประวัติการซื้อ-ขาย</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = state.orders.map(o => `
+        <tr class="hover:bg-fin-card2/40">
+          <td class="py-2 px-2 font-mono text-[11px] text-slate-400">${o.time}</td>
+          <td class="py-2 px-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${o.side === 'BUY' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+              ${o.side === 'BUY' ? 'ซื้อ' : 'ขาย'}
+            </span>
+          </td>
+          <td class="py-2 px-2 font-mono font-bold text-white">${o.assetId}</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums">${fmtShares(o.shares)}</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums text-slate-300">${fmtThb(o.priceThb)}</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-bold text-amber-300">${fmtThb(o.totalThb)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderWalletHistory() {
+      const tbody = document.getElementById('walletHistoryBody');
+      if (state.walletHistory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">ยังไม่มีประวัติกระเป๋าเงิน</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = state.walletHistory.map(w => `
+        <tr class="hover:bg-fin-card2/40">
+          <td class="py-2 px-2 font-mono text-[11px] text-slate-400">${w.time}</td>
+          <td class="py-2 px-2 font-semibold text-slate-200">${w.type}</td>
+          <td class="py-2 px-2 font-mono text-[11px] text-slate-400">${w.ref}</td>
+          <td class="py-2 px-2 text-right font-mono tabular-nums font-bold ${w.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+            ${w.amount >= 0 ? '+' : ''}${fmtThb(w.amount)}
+          </td>
+          <td class="py-2 px-2 text-right">
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">${w.status}</span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. DETERMINISTIC PROMPTPAY QR CODE CANVAS GENERATOR (Zero External Deps)
+    // -------------------------------------------------------------------------
+    function drawPromptPayQR(seedStr) {
+      const canvas = document.getElementById('qrCanvas');
+      const ctx = canvas.getContext('2d');
+      const size = 180;
+      const modules = 25;
+      const cell = size / modules;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+
+      // Simple deterministic hash PRNG from seedStr
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const nextRand = () => {
+        h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
+        return (h >>> 0) / 4294967296;
+      };
+
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= modules - 7) || (r >= modules - 7 && c < 7);
+
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < modules; r++) {
+        for (let c = 0; c < modules; c++) {
+          if (isFinder(r, c)) continue;
+          // Timing patterns
+          if (r === 6 || c === 6) {
+            if ((r + c) % 2 === 0) ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
+            continue;
+          }
+          // Center logo space
+          if (r >= 10 && r <= 14 && c >= 10 && c <= 14) continue;
+          if (nextRand() > 0.48) {
+            ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+
+      // Draw 3 Finder Squares
+      const drawFinder = (sr, sc) => {
+        ctx.fillStyle = '#113566';
+        ctx.fillRect(sc * cell, sr * cell, 7 * cell, 7 * cell);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect((sc + 1) * cell, (sr + 1) * cell, 5 * cell, 5 * cell);
+        ctx.fillStyle = '#113566';
+        ctx.fillRect((sc + 2) * cell, (sr + 2) * cell, 3 * cell, 3 * cell);
+      };
+      drawFinder(0, 0);
+      drawFinder(0, modules - 7);
+      drawFinder(modules - 7, 0);
+
+      // Center PromptPay Mini Badge
+      ctx.fillStyle = '#113566';
+      ctx.fillRect(10 * cell, 10 * cell, 5 * cell, 5 * cell);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px "Prompt", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('฿', size / 2, size / 2 + 1);
+    }
+
+    function openWalletModal(tab = 'deposit') {
+      document.getElementById('walletModal').classList.remove('hidden');
+      switchWalletTab(tab);
+      resetQrSteps();
+      updateOrderPanelLive();
+    }
+
+    function closeWalletModal() {
+      document.getElementById('walletModal').classList.add('hidden');
+      if (qrTimerInterval) clearInterval(qrTimerInterval);
+    }
+
+    function switchWalletTab(tab) {
+      const isDep = tab === 'deposit';
+      document.getElementById('walletDepositView').classList.toggle('hidden', !isDep);
+      document.getElementById('walletWithdrawView').classList.toggle('hidden', isDep);
+      document.getElementById('tabBtnDeposit').className = `py-2 rounded-xl text-xs font-bold ${isDep ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+      document.getElementById('tabBtnWithdraw').className = `py-2 rounded-xl text-xs font-bold ${!isDep ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'}`;
+    }
+
+    function resetQrSteps() {
+      if (qrTimerInterval) clearInterval(qrTimerInterval);
+      document.getElementById('qrStepInput').classList.remove('hidden');
+      document.getElementById('qrStepDisplay').classList.add('hidden');
+      document.getElementById('qrStepSuccess').classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. EVENT BINDINGS & INITIALIZATION
+    // -------------------------------------------------------------------------
+    function bindEvents() {
+      // Watchlist Search & Category Filters
+      document.getElementById('watchlistSearch').addEventListener('input', e => {
+        searchQuery = e.target.value.trim();
+        renderWatchlistStructure();
+      });
+
+      document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCatFilter = btn.dataset.cat;
+          document.querySelectorAll('.cat-filter-btn').forEach(b => {
+            b.className = 'cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-fin-bg text-slate-400 hover:text-slate-200 border border-fin-border';
+          });
+          btn.className = 'cat-filter-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white';
+          renderWatchlistStructure();
+        });
+      });
+
+      // Chart Mode Toggle
+      document.getElementById('btnChartTV').addEventListener('click', () => setChartMode('tv'));
+      document.getElementById('btnChartCanvas').addEventListener('click', () => setChartMode('canvas'));
+
+      // Dashboard Tabs
+      document.querySelectorAll('.dtab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDashTab = btn.dataset.dtab;
+          document.querySelectorAll('.dtab-btn').forEach(b => {
+            b.className = 'dtab-btn shrink-0 px-3.5 py-2 text-xs font-semibold rounded-t-xl border-t border-x border-transparent text-slate-400 hover:text-slate-200';
+          });
+          btn.className = 'dtab-btn shrink-0 px-3.5 py-2 text-xs font-semibold rounded-t-xl border-t border-x border-fin-border bg-fin-card text-emerald-400';
+          document.querySelectorAll('.dtab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`dtab-${activeDashTab}`).classList.remove('hidden');
+        });
+      });
+
+      // Order Panel Inputs (Two-way sync THB <-> Shares)
+      document.getElementById('btnSideBuy').addEventListener('click', () => setOrderSide('buy'));
+      document.getElementById('btnSideSell').addEventListener('click', () => setOrderSide('sell'));
+
+      document.getElementById('inputOrderThb').addEventListener('input', e => {
+        const thb = parseFloat(e.target.value);
+        const price = market[state.selectedId].priceThb;
+        document.getElementById('inputOrderShares').value = (!isNaN(thb) && thb > 0) ? (thb / price).toFixed(4) : '';
+      });
+
+      document.getElementById('inputOrderShares').addEventListener('input', e => {
+        const sh = parseFloat(e.target.value);
+        const price = market[state.selectedId].priceThb;
+        document.getElementById('inputOrderThb').value = (!isNaN(sh) && sh > 0) ? (sh * price).toFixed(2) : '';
+      });
+
+      document.querySelectorAll('.pct-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pct = parseFloat(btn.dataset.pct);
+          const price = market[state.selectedId].priceThb;
+          if (state.orderSide === 'buy') {
+            const thb = state.cash * pct;
+            document.getElementById('inputOrderThb').value = thb.toFixed(2);
+            document.getElementById('inputOrderShares').value = (thb / price).toFixed(4);
+          } else {
+            const owned = state.holdings[state.selectedId]?.shares || 0;
+            const sh = owned * pct;
+            document.getElementById('inputOrderShares').value = sh.toFixed(4);
+            document.getElementById('inputOrderThb').value = (sh * price).toFixed(2);
+          }
+        });
+      });
+
+      document.getElementById('btnExecuteOrder').addEventListener('click', executeOrder);
+
+      // Wallet / QR Modal Events
+      document.getElementById('btnOpenTopUp').addEventListener('click', () => openWalletModal('deposit'));
+      document.getElementById('btnCardTopUp').addEventListener('click', () => openWalletModal('deposit'));
+      document.getElementById('btnCloseWalletModal').addEventListener('click', closeWalletModal);
+      document.getElementById('tabBtnDeposit').addEventListener('click', () => switchWalletTab('deposit'));
+      document.getElementById('tabBtnWithdraw').addEventListener('click', () => switchWalletTab('withdraw'));
+
+      document.querySelectorAll('.qamt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('inputDepositAmt').value = btn.dataset.qamt;
+        });
+      });
+
+      document.getElementById('btnGenerateQR').addEventListener('click', () => {
+        const amt = parseFloat(document.getElementById('inputDepositAmt').value);
+        if (isNaN(amt) || amt < 100) return showToast('⚠️ กรุณาระบุยอดเติมเงินอย่างน้อย ฿100');
+
+        currentQrAmt = amt;
+        currentQrRef = 'TT247-' + Math.floor(100000 + Math.random() * 900000);
+        document.getElementById('qrDisplayAmt').textContent = fmtThb(amt);
+        document.getElementById('qrRefId').textContent = currentQrRef;
+        drawPromptPayQR(`${currentQrRef}-${amt}`);
+
+        document.getElementById('qrStepInput').classList.add('hidden');
+        document.getElementById('qrStepDisplay').classList.remove('hidden');
+
+        // 15:00 countdown
+        let secLeft = 900;
+        const cdEl = document.getElementById('qrCountdown');
+        if (qrTimerInterval) clearInterval(qrTimerInterval);
+        qrTimerInterval = setInterval(() => {
+          secLeft = Math.max(0, secLeft - 1);
+          const m = String(Math.floor(secLeft / 60)).padStart(2, '0');
+          const s = String(secLeft % 60).padStart(2, '0');
+          cdEl.textContent = `${m}:${s}`;
+        }, 1000);
+      });
+
+      document.getElementById('btnBackToAmt').addEventListener('click', resetQrSteps);
+
+      document.getElementById('btnConfirmQR').addEventListener('click', () => {
+        const btn = document.getElementById('btnConfirmQR');
+        btn.disabled = true;
+        btn.innerHTML = `<span class="animate-spin">⏳</span> กำลังตรวจสอบยอดเงิน...`;
+
+        setTimeout(() => {
+          if (qrTimerInterval) clearInterval(qrTimerInterval);
+          state.cash += currentQrAmt;
+          state.walletHistory.unshift({
+            time: getThaiDateTimeShort(),
+            type: 'เติมเงิน QR PromptPay',
+            ref: currentQrRef,
+            amount: currentQrAmt,
+            status: 'สำเร็จ'
+          });
+          saveState();
+          updateOrderPanelLive();
+          updatePortfolioSummaryAndTable();
+          renderWalletHistory();
+
+          btn.disabled = false;
+          btn.innerHTML = `<span>✅ จำลองการสแกนจ่ายสำเร็จ (ยืนยันรับเงิน)</span>`;
+          document.getElementById('qrStepDisplay').classList.add('hidden');
+          document.getElementById('qrStepSuccess').classList.remove('hidden');
+          document.getElementById('qrSuccessText').textContent = `+${fmtThb(currentQrAmt)} (Ref: ${currentQrRef})`;
+          showToast(`✅ เติมเงิน ${fmtThb(currentQrAmt)} เข้าพอร์ตแล้ว!`);
+        }, 800);
+      });
+
+      document.getElementById('btnCloseAfterSuccess').addEventListener('click', closeWalletModal);
+
+      document.getElementById('btnConfirmWithdraw').addEventListener('click', () => {
+        const amt = parseFloat(document.getElementById('inputWithdrawAmt').value);
+        if (isNaN(amt) || amt < 100) return showToast('⚠️ กรุณาระบุยอดถอนอย่างน้อย ฿100');
+        if (amt > state.cash) return showToast('❌ เงินสดคงเหลือไม่พอสำหรับการถอน');
+
+        state.cash -= amt;
+        const ref = 'WD247-' + Math.floor(100000 + Math.random() * 900000);
+        state.walletHistory.unshift({
+          time: getThaiDateTimeShort(),
+          type: 'ถอนเงินจำลอง',
+          ref,
+          amount: -amt,
+          status: 'สำเร็จ'
+        });
+        saveState();
+        updateOrderPanelLive();
+        updatePortfolioSummaryAndTable();
+        renderWalletHistory();
+        document.getElementById('inputWithdrawAmt').value = '';
+        closeWalletModal();
+        showToast(`📤 ถอนเงินจำลอง ${fmtThb(amt)} เรียบร้อย`);
+      });
+
+      // Reset Portfolio Modal
+      document.getElementById('btnResetPortfolio').addEventListener('click', () => {
+        document.getElementById('resetModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => {
+        document.getElementById('resetModal').classList.add('hidden');
+      });
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = defaultState();
+        saveState();
+        document.getElementById('resetModal').classList.add('hidden');
+        selectAsset(state.selectedId);
+        renderOrderHistory();
+        renderWalletHistory();
+        updatePortfolioSummaryAndTable();
+        showToast('↺ รีเซ็ตพอร์ตกลับเป็น ฿100,000.00 เรียบร้อย');
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.chartMode === 'canvas') drawLiveTickCanvas();
+      });
+    }
+
+    // Boot App
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      bindEvents();
+      setOrderSide(state.orderSide);
+      renderWatchlistStructure();
+      updateActiveAssetHeader();
+      updateOrderPanelLive();
+      updatePortfolioSummaryAndTable();
+      renderOrderHistory();
+      renderWalletHistory();
+      setChartMode(state.chartMode);
+
+      // Start Continuous 24/7 Timers
+      updateThaiClock();
+      syncBinanceCrypto();
+      setInterval(updateThaiClock, 1000);
+      setInterval(tickAllPrices, 1000);
+      setInterval(syncBinanceCrypto, 15000);
+    });
+  </script>
+</body>
+</html>
